@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gaming Legion — Community HTML5 Arcade</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Orbitron', 'sans-serif'],
+          },
+          colors: {
+            arcade: {
+              bg: '#080506',
+              surface: '#12090b',
+              card: '#190c0f',
+              border: '#38161d',
+              accent: '#dc2626',
+              cyan: '#f43f5e',
+              emerald: '#ef4444',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #080506;
+      color: #f8fafc;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(220, 38, 38, 0.18), transparent 38%),
+        radial-gradient(circle at 85% 20%, rgba(153, 27, 27, 0.15), transparent 38%);
+      min-height: 100vh;
+    }
+    .glass-panel {
+      background: rgba(25, 12, 15, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 22, 29, 0.95);
+    }
+    .game-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(239, 68, 68, 0.7);
+      box-shadow: 0 12px 30px -10px rgba(220, 38, 38, 0.4);
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #080506; }
+    ::-webkit-scrollbar-thumb { background: #38161d; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #5c222d; }
+  </style>
+</head>
+<body class="antialiased selection:bg-red-600 selection:text-white flex flex-col min-h-screen">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-arcade-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div>
+          <span class="font-display font-extrabold text-lg sm:text-xl tracking-wider bg-gradient-to-r from-white via-red-200 to-red-500 bg-clip-text text-transparent">
+            GAMING LEGION
+          </span>
+          <span class="hidden sm:inline-block ml-2 text-[11px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/35">
+            Global HTML5 Arcade
+          </span>
+        </div>
+      </div>
+
+      <!-- Navigation Links (ONLY visible when authenticated) -->
+      <nav id="authNavLinks" class="hidden md:flex items-center gap-2">
+        <button type="button" data-nav="browse" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold transition bg-red-600/20 text-red-200 border border-red-500/40">
+          Arcade Lobby
+        </button>
+        <button type="button" data-nav="upload" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition">
+          Game Creation Studio
+        </button>
+        <button type="button" data-nav="my-games" class="nav-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition">
+          My Games
+        </button>
+      </nav>
+
+      <!-- Right Side Status / User Area -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="guestStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs font-semibold">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span>Members Only</span>
+        </div>
+
+        <div id="userChip" class="hidden items-center gap-2.5 bg-arcade-card border border-arcade-border rounded-xl pl-3 pr-2 py-1.5">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-red-600 to-rose-700 flex items-center justify-center text-xs font-bold text-white" id="userAvatarInitial">
+            P
+          </div>
+          <span id="userDisplayName" class="text-sm font-semibold text-slate-100 max-w-[120px] truncate">Player</span>
+          <button type="button" id="logoutBtn" class="ml-1 px-2.5 py-1 rounded-lg text-xs font-medium text-red-300 hover:bg-red-500/20 transition">
+            Log out
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Nav Bar (ONLY visible when authenticated) -->
+    <div id="mobileAuthNav" class="hidden md:hidden border-t border-arcade-border/70 px-3 py-2 flex justify-around gap-1 bg-arcade-surface/90">
+      <button type="button" data-nav="browse" class="nav-btn-mobile flex-1 py-2 rounded-xl text-xs font-semibold bg-red-600/20 text-red-200">Lobby</button>
+      <button type="button" data-nav="upload" class="nav-btn-mobile flex-1 py-2 rounded-xl text-xs font-semibold text-slate-300">Studio</button>
+      <button type="button" data-nav="my-games" class="nav-btn-mobile flex-1 py-2 rounded-xl text-xs font-semibold text-slate-300">My Games</button>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+    <!-- 0. LOCKED AUTH GATE (Shown to anyone not logged in — blocks all access) -->
+    <section id="view-gate" class="max-w-lg mx-auto my-6">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-arcade-border">
+        <div class="text-center mb-6">
+          <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-red-600 to-rose-800 flex items-center justify-center shadow-lg shadow-red-600/35">
+            <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </div>
+          <h1 class="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-wide">
+            ENTER THE LEGION
+          </h1>
+          <p class="text-sm text-slate-400 mt-1.5">
+            An account is required to browse, play, or upload HTML5 games. No email needed — just pick a globally unique username and password.
+          </p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-arcade-bg border border-arcade-border mb-5">
+          <button type="button" id="tabLogin" class="py-2 rounded-lg text-sm font-semibold bg-red-600 text-white transition">
+            Log In
+          </button>
+          <button type="button" id="tabSignup" class="py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition">
+            Sign Up
+          </button>
+        </div>
+
+        <form id="authForm" class="space-y-4">
+          <div>
+            <label for="authUsername" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Unique Username (No Email Needed)
+            </label>
+            <input type="text" id="authUsername" required minlength="3" maxlength="24" autocomplete="username"
+              placeholder="e.g. ShadowBlade99"
+              class="w-full px-4 py-3 rounded-xl bg-arcade-bg border border-arcade-border text-white placeholder-slate-500 focus:outline-none focus:border-red-500 text-sm" />
+            <p id="usernameRulesHint" class="hidden text-[11px] text-slate-400 mt-1">
+              3–24 characters (letters, numbers, underscores). Checked globally across all devices.
+            </p>
+          </div>
+
+          <div id="emailFieldWrapper" class="hidden">
+            <label for="authEmail" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Email <span class="text-slate-500 normal-case font-normal">(Optional)</span>
+            </label>
+            <input type="email" id="authEmail" autocomplete="email"
+              placeholder="e.g. player@example.com"
+              class="w-full px-4 py-3 rounded-xl bg-arcade-bg border border-arcade-border text-white placeholder-slate-500 focus:outline-none focus:border-red-500 text-sm" />
+          </div>
+
+          <div>
+            <label for="authPassword" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Password
+            </label>
+            <input type="password" id="authPassword" required minlength="4" autocomplete="current-password"
+              placeholder="Enter password (min 4 characters)"
+              class="w-full px-4 py-3 rounded-xl bg-arcade-bg border border-arcade-border text-white placeholder-slate-500 focus:outline-none focus:border-red-500 text-sm" />
+          </div>
+
+          <p id="authError" class="hidden text-xs text-red-300 bg-red-500/15 border border-red-500/40 rounded-xl px-3 py-2"></p>
+
+          <button type="submit" id="authSubmitBtn"
+            class="w-full py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold text-sm shadow-lg shadow-red-600/30 transition flex items-center justify-center gap-2">
+            <span>Log In to Gaming Legion</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 1. ARCADE LOBBY VIEW (Protected) -->
+    <section id="view-browse" class="hidden space-y-6">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div class="space-y-2 max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-500/15 border border-red-500/35 text-red-300 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+            Live Global Arcade • Synced Across All Devices
+          </div>
+          <h1 class="font-display text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+            Play &amp; Publish Pure HTML5 Games
+          </h1>
+          <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+            Every game here is uploaded by Gaming Legion creators and playable instantly on any device. Upload your own single-file <code class="text-red-300 bg-white/5 px-1.5 py-0.5 rounded">.html</code> game and update it anytime.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3 w-full lg:w-auto">
+          <button type="button" data-nav="upload" class="flex-1 sm:flex-none px-6 py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white font-bold text-sm shadow-lg shadow-red-600/35 transition">
+            Game Creation Studio
+          </button>
+          <button type="button" id="refreshLobbyBtn" class="px-4 py-3.5 rounded-2xl bg-white/5 hover:bg-white/10 border border-arcade-border text-slate-200 font-semibold text-sm transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+          </svg>
+          <input id="searchInput" type="text" placeholder="Search games, creators, or tags..."
+            class="w-full pl-11 pr-4 py-2.5 rounded-xl bg-arcade-surface border border-arcade-border text-sm text-white placeholder-slate-400 focus:outline-none focus:border-red-500 transition" />
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <button type="button" data-filter="all" class="filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white">All Games</button>
+          <button type="button" data-filter="Arcade" class="filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-arcade-surface text-slate-300 border border-arcade-border hover:border-red-500/50">Arcade</button>
+          <button type="button" data-filter="Puzzle" class="filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-arcade-surface text-slate-300 border border-arcade-border hover:border-red-500/50">Puzzle</button>
+          <button type="button" data-filter="Action" class="filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-arcade-surface text-slate-300 border border-arcade-border hover:border-red-500/50">Action</button>
+          <button type="button" data-filter="Other" class="filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-arcade-surface text-slate-300 border border-arcade-border hover:border-red-500/50">Other</button>
+        </div>
+      </div>
+
+      <!-- Games Grid -->
+      <div id="gamesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+      <!-- Loading State -->
+      <div id="loadingLobbyState" class="hidden glass-panel rounded-3xl p-12 text-center space-y-3">
+        <div class="w-10 h-10 mx-auto rounded-full border-2 border-red-500 border-t-transparent animate-spin"></div>
+        <p class="text-sm text-slate-300 font-medium">Loading games from Gaming Legion cloud...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyGamesState" class="hidden glass-panel rounded-3xl p-12 text-center space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-red-500/15 border border-red-500/35 flex items-center justify-center text-red-400">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-bold text-white">No games published yet</h3>
+        <p class="text-sm text-slate-400 max-w-md mx-auto">
+          Be the first member of Gaming Legion to upload an HTML5 game! Everyone across all devices will be able to play it immediately.
+        </p>
+        <button type="button" data-nav="upload" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 text-white text-sm font-bold shadow-lg shadow-red-600/30">
+          + Upload the First Game
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. PLAY GAME VIEW (Protected) -->
+    <section id="view-play" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 glass-panel rounded-2xl p-4">
+        <div class="flex items-center gap-3">
+          <button type="button" id="backToLobbyBtn" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-sm font-semibold flex items-center gap-1.5 transition">
+            <span>&larr;</span> Lobby
+          </button>
+          <div>
+            <h2 id="playGameTitle" class="font-display font-bold text-lg sm:text-xl text-white">Game Title</h2>
+            <p class="text-xs text-slate-400">Created by <span id="playGameAuthor" class="text-red-400 font-semibold">@creator</span></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="playOwnerEditBtn" class="hidden px-4 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-semibold transition">
+            Edit Game
+          </button>
+          <button type="button" id="reloadFrameBtn" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-semibold transition">
+            Restart Game
+          </button>
+          <button type="button" id="fullscreenFrameBtn" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition">
+            Fullscreen
+          </button>
+        </div>
+      </div>
+
+      <!-- Sandboxed Game Canvas Container -->
+      <div id="playerContainer" class="relative w-full h-[72vh] min-h-[420px] rounded-2xl overflow-hidden border-2 border-arcade-border bg-black shadow-2xl">
+        <iframe id="gameSandboxFrame" sandbox="allow-scripts allow-pointer-lock allow-same-origin" class="w-full h-full border-0 block" title="Gaming Legion Game Player"></iframe>
+      </div>
+
+      <div class="glass-panel rounded-2xl p-5 flex flex-col sm:flex-row justify-between gap-4">
+        <div>
+          <h3 class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1">About This Game</h3>
+          <p id="playGameDesc" class="text-sm text-slate-200 leading-relaxed"></p>
+        </div>
+        <div id="playGameTags" class="flex flex-wrap items-start gap-1.5 shrink-0"></div>
+      </div>
+    </section>
+
+    <!-- 3. GAME CREATION STUDIO VIEW (Protected) -->
+    <section id="view-upload" class="hidden max-w-4xl mx-auto">
+      <div class="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-arcade-border pb-5">
+          <div>
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-red-500/15 border border-red-500/35 text-red-300 text-[11px] font-bold uppercase tracking-wider mb-1.5">
+              Creator Hub
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white">Game Creation Studio</h2>
+            <p class="text-sm text-slate-400 mt-1">
+              Build a game with <strong class="text-red-300">Playforge AI</strong> or upload your own <code class="text-red-300">.html</code> game file. Published games go live globally under <span id="uploadOwnerHandle" class="text-red-400 font-semibold"></span>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Studio Mode Choice Tabs: Playforge AI vs Make / Upload Yourself -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-2xl bg-arcade-bg border border-arcade-border">
+          <button type="button" id="studioTabPlayforge"
+            class="py-3 px-4 rounded-xl text-sm font-bold bg-gradient-to-r from-red-600 to-rose-700 text-white shadow-lg shadow-red-600/25 transition flex items-center justify-center gap-2">
+            <span>⚡ Playforge AI Generator</span>
+          </button>
+          <button type="button" id="studioTabManual"
+            class="py-3 px-4 rounded-xl text-sm font-bold text-slate-300 hover:text-white hover:bg-white/5 transition flex items-center justify-center gap-2">
+            <span>🛠️ Make / Upload Yourself</span>
+          </button>
+        </div>
+
+        <!-- PLAYFORGE AI PANEL -->
+        <div id="playforgeStudioPanel" class="p-5 sm:p-6 rounded-2xl bg-arcade-bg/85 border border-red-500/35 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-rose-800 flex items-center justify-center text-white font-display font-black text-sm shadow">
+                PF
+              </div>
+              <div>
+                <h3 class="font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+                  Playforge
+                  <span class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40">Gemini AI</span>
+                </h3>
+                <p class="text-xs text-slate-400">Describe any game idea and Playforge will code a complete, playable HTML5 game for you.</p>
+              </div>
+            </div>
+<span class="text-[11px] text-slate-400 font-medium">Shared Legion API Key Active</span>
+          </div>
+
+          <!-- Quick Idea Chips -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-slate-400 font-semibold mr-1">Try an idea:</span>
+            <button type="button" data-pf-idea="that is a neon crimson space shooter where you pilot a starfighter dodging asteroid waves and fighting a boss ship with powerups and score combo"
+              class="pf-idea-chip text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-red-500/20 text-slate-300 hover:text-red-200 border border-arcade-border transition">
+              Space Shooter
+            </button>
+            <button type="button" data-pf-idea="that is a fast-paced cyber dungeon platformer with double jump, wall sliding, spike traps, collectible gems, and 3 handcrafted levels"
+              class="pf-idea-chip text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-red-500/20 text-slate-300 hover:text-red-200 border border-arcade-border transition">
+              Cyber Platformer
+            </button>
+            <button type="button" data-pf-idea="that is a slick modern Snake and Pac-Man mashup arcade game with speed boosts, portals, high score tracker, and particle explosions"
+              class="pf-idea-chip text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-red-500/20 text-slate-300 hover:text-red-200 border border-arcade-border transition">
+              Neon Maze Chase
+            </button>
+            <button type="button" data-pf-idea="that is a satisfying brick breaker arcade game with multi-ball powerups, laser paddles, explosive bricks, and combo multipliers"
+              class="pf-idea-chip text-[11px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-red-500/20 text-slate-300 hover:text-red-200 border border-arcade-border transition">
+              Brick Breaker
+            </button>
+          </div>
+
+          <div>
+            <label for="playforgePrompt" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Describe Your Game * <span class="text-red-300 normal-case font-normal">(Locked prefix: "Make me an HTML5 game")</span>
+            </label>
+            <div class="rounded-xl bg-arcade-surface border border-arcade-border overflow-hidden focus-within:border-red-500">
+              <div class="px-4 py-2 bg-red-950/50 border-b border-arcade-border/80 text-xs font-mono text-red-200 select-none">
+                Make me an HTML5 game
+              </div>
+              <textarea id="playforgePrompt" rows="3"
+                placeholder=" ...with WASD movement, mouse aiming, wave progression, weapon upgrades, and a boss every 5 waves"
+                class="w-full px-4 py-3 bg-transparent text-white placeholder-slate-500 text-sm focus:outline-none resize-y"></textarea>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span id="playforgeStatusText" class="text-xs text-slate-400">
+              Ready to forge your game. Once generated, test it live below and publish straight to the lobby!
+            </span>
+            <button type="button" id="playforgeGenerateBtn"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-bold shadow-lg shadow-red-600/30 transition flex items-center gap-2">
+              <span id="playforgeBtnIcon">⚡</span>
+              <span id="playforgeBtnText">Generate Game with Playforge</span>
+            </button>
+          </div>
+
+          <!-- Live Playforge Test Preview -->
+          <div id="playforgePreviewBox" class="hidden space-y-2.5 pt-3 border-t border-arcade-border">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-red-300">Live Playtest Preview</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="playforgeRestartPreviewBtn" class="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-200 font-semibold">
+                  Restart Preview
+                </button>
+                <button type="button" id="playforgeRefineBtn" class="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-xs text-red-200 border border-red-500/40 font-semibold">
+                  Regenerate / Tweak
+                </button>
+              </div>
+            </div>
+            <div class="w-full h-96 rounded-xl overflow-hidden border border-arcade-border bg-black">
+              <iframe id="playforgePreviewFrame" sandbox="allow-scripts allow-pointer-lock allow-same-origin" class="w-full h-full border-0 block" title="Playforge Live Game Preview"></iframe>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Happy with your game? Review the auto-filled title &amp; details below and click <strong class="text-white">Publish Game Globally</strong>!
+            </p>
+          </div>
+        </div>
+
+        <form id="uploadForm" class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Game Title *</label>
+              <input type="text" id="uploadTitle" required maxlength="60" placeholder="e.g. Crimson Space Invaders"
+                class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Category</label>
+              <select id="uploadCategory" class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500">
+                <option value="Arcade">Arcade</option>
+                <option value="Action">Action</option>
+                <option value="Puzzle">Puzzle</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Description *</label>
+            <textarea id="uploadDesc" required rows="2" maxlength="260" placeholder="Controls, objective, and tips for players..."
+              class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tags (comma separated)</label>
+            <input type="text" id="uploadTags" placeholder="retro, shooter, 2d, keyboard"
+              class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500" />
+          </div>
+
+          <!-- Game Thumbnail Picker (Optional) -->
+          <div class="p-4 rounded-2xl bg-arcade-bg/70 border border-arcade-border space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Game Thumbnail <span class="text-slate-500 normal-case font-normal">(Optional — shown on lobby card)</span>
+              </label>
+              <button type="button" id="clearUploadThumbBtn" class="hidden text-xs text-red-400 hover:text-red-300 font-semibold">
+                Remove Thumbnail
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+              <!-- Live Preview Box -->
+              <div id="uploadThumbPreviewBox" class="h-28 rounded-xl border border-arcade-border bg-gradient-to-br from-red-600 to-rose-900 overflow-hidden relative flex items-center justify-center">
+                <img id="uploadThumbPreviewImg" src="" alt="Thumbnail preview" class="hidden w-full h-full object-cover" />
+                <span id="uploadThumbPlaceholder" class="text-[11px] font-semibold uppercase tracking-wider text-white/80 px-2 text-center">
+                  Default Banner
+                </span>
+              </div>
+
+              <!-- Upload Image or Paste URL -->
+              <div class="sm:col-span-2 space-y-2.5">
+                <label class="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-arcade-border text-xs font-semibold text-slate-200 cursor-pointer transition">
+                  <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  <span>Upload Thumbnail Image (PNG, JPG, WebP)</span>
+                  <input id="uploadThumbFile" type="file" accept="image/*" class="hidden" />
+                </label>
+                <input type="url" id="uploadThumbUrl" placeholder="Or paste an image URL (https://...)"
+                  class="w-full px-3.5 py-2 rounded-xl bg-arcade-bg border border-arcade-border text-white placeholder-slate-500 text-xs focus:outline-none focus:border-red-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- File Dropzone -->
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Game HTML File (.html) *</label>
+            <label id="uploadDropzone" for="uploadHtmlFile"
+              class="flex flex-col items-center justify-center w-full p-6 border-2 border-dashed border-arcade-border hover:border-red-500 rounded-2xl bg-arcade-bg/70 cursor-pointer transition text-center">
+              <svg class="w-9 h-9 text-red-400 mb-2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span id="uploadFileLabel" class="text-sm font-semibold text-slate-200">Click to select an .html file or drag &amp; drop here</span>
+              <span class="text-xs text-slate-500 mt-1">Single self-contained HTML file (max 100 MB)</span>
+              <input id="uploadHtmlFile" type="file" accept=".html,.htm,text/html" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Optional Direct Code Toggle -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Or Paste / Inspect HTML Source</label>
+              <span id="uploadCodeSize" class="text-xs text-slate-500">0 chars</span>
+            </div>
+            <textarea id="uploadHtmlCode" rows="6" placeholder="<!DOCTYPE html><html>...</html>"
+              class="w-full px-4 py-3 rounded-xl bg-arcade-bg border border-arcade-border text-red-200 font-mono text-xs focus:outline-none focus:border-red-500"></textarea>
+          </div>
+
+          <div class="pt-2 flex justify-end gap-3">
+            <button type="button" data-nav="browse" class="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-sm font-medium transition">
+              Cancel
+            </button>
+            <button type="submit" id="publishSubmitBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 text-white text-sm font-bold shadow-lg shadow-red-600/30 hover:from-red-500 hover:to-rose-600 transition">
+              Publish Game Globally
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- 4. MY GAMES VIEW (Owner Management - Protected) -->
+    <section id="view-my-games" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="font-display text-2xl font-extrabold text-white">My Published Games</h2>
+          <p class="text-sm text-slate-400">Only you can edit details, update thumbnails, upload a new HTML version, or delete games you own.</p>
+        </div>
+        <button type="button" data-nav="upload" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 text-white text-sm font-bold shadow-lg shadow-red-600/30">
+          + New HTML Game
+        </button>
+      </div>
+
+      <div id="myGamesList" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-arcade-border/60 py-6 text-center text-xs text-slate-500">
+    Gaming Legion • HTML5 Community Arcade • Cloud-Synced via Supabase
+  </footer>
+
+  <!-- EDIT GAME MODAL (Owner Only) -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-panel w-full max-w-2xl rounded-3xl p-6 sm:p-8 shadow-2xl border border-arcade-border my-8 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <span class="text-[11px] uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
+            Owner Controls
+          </span>
+          <h3 class="font-display text-xl font-bold text-white mt-1">Update Your Game</h3>
+        </div>
+        <button type="button" id="closeEditModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="editGameForm" class="space-y-4">
+        <input type="hidden" id="editGameId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Game Title</label>
+            <input type="text" id="editTitle" required maxlength="60"
+              class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Category</label>
+            <select id="editCategory" class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500">
+              <option value="Arcade">Arcade</option>
+              <option value="Action">Action</option>
+              <option value="Puzzle">Puzzle</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Description</label>
+          <textarea id="editDesc" required rows="2" maxlength="260"
+            class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Tags</label>
+          <input type="text" id="editTags"
+            class="w-full px-4 py-2.5 rounded-xl bg-arcade-bg border border-arcade-border text-white text-sm focus:outline-none focus:border-red-500" />
+        </div>
+
+        <!-- Edit Thumbnail Controls -->
+        <div class="p-3.5 rounded-2xl bg-arcade-bg/70 border border-arcade-border space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">Game Thumbnail</label>
+            <button type="button" id="clearEditThumbBtn" class="hidden text-xs text-red-400 hover:text-red-300 font-semibold">
+              Remove Thumbnail
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+            <div class="h-24 rounded-xl border border-arcade-border bg-gradient-to-br from-red-600 to-rose-900 overflow-hidden relative flex items-center justify-center">
+              <img id="editThumbPreviewImg" src="" alt="Thumbnail preview" class="hidden w-full h-full object-cover" />
+              <span id="editThumbPlaceholder" class="text-[10px] font-semibold uppercase tracking-wider text-white/80 px-2 text-center">
+                Default Banner
+              </span>
+            </div>
+            <div class="sm:col-span-2 space-y-2">
+              <label class="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-arcade-border text-xs font-semibold text-slate-200 cursor-pointer transition">
+                <span>Choose New Image File</span>
+                <input id="editThumbFile" type="file" accept="image/*" class="hidden" />
+              </label>
+              <input type="url" id="editThumbUrl" placeholder="Or paste image URL (https://...)"
+                class="w-full px-3 py-2 rounded-xl bg-arcade-bg border border-arcade-border text-white placeholder-slate-500 text-xs focus:outline-none focus:border-red-500" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Replace HTML File (Optional)</label>
+          <input id="editHtmlFile" type="file" accept=".html,.htm,text/html"
+            class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-red-600 file:text-white hover:file:bg-red-500 cursor-pointer" />
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Edit HTML Source Directly</label>
+            <span id="editHtmlStatus" class="text-[11px] text-slate-400"></span>
+          </div>
+          <textarea id="editHtmlCode" rows="5" placeholder="Loading game HTML..."
+            class="w-full px-4 py-3 rounded-xl bg-arcade-bg border border-arcade-border text-red-200 font-mono text-xs focus:outline-none focus:border-red-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-3">
+          <button type="button" id="deleteGameBtn" class="px-4 py-2.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/35 text-xs font-bold transition">
+            Delete Game
+          </button>
+          <div class="flex gap-2.5">
+            <button type="button" id="cancelEditBtn" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold">
+              Cancel
+            </button>
+            <button type="submit" id="saveEditBtn" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 text-white text-xs font-bold shadow-lg">
+              Save Changes
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // SUPABASE CONFIGURATION
+    // =========================================================================
+    const SUPABASE_URL = 'https://bafardygkgvfeqtjafce.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_aOCWnNWT_aJj9VhNxJCHbg__RpF9zCn';
+    const SESSION_KEY = 'gl_session_user_v2';
+    const MAX_HTML_BYTES = 100 * 1024 * 1024; // 100 MB limit
+    const GAME_META_COLUMNS = 'id, title, description, category, tags, owner_id, owner_username, accent, thumbnail, created_at, updated_at';
+
+    let supabaseClient = null;
+    if (window.supabase && typeof window.supabase.createClient === 'function') {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    let currentUser = null;
+    let games = [];
+    let htmlCache = {}; // gameId -> html string (loaded on demand so lobby & thumbnail edits stay instant)
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let currentPlayingGameId = null;
+    let authMode = 'login';
+    let pendingDeleteConfirm = false;
+    let uploadThumbnailData = '';
+    let editThumbnailData = '';
+    let editHtmlDirty = false;
+    let editOriginalHtml = '';
+
+    const ACCENT_GRADIENTS = [
+      'from-red-600 to-rose-900',
+      'from-rose-600 to-neutral-900',
+      'from-red-700 to-red-950',
+      'from-red-500 to-stone-900',
+      'from-rose-500 to-red-800',
+      'from-red-600 to-zinc-900'
+    ];
+
+    // =========================================================================
+    // UTILITY FUNCTIONS
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-neutral-950/95 border-red-500/70 text-red-200',
+        error: 'bg-red-950/95 border-red-500/80 text-red-100',
+        info: 'bg-neutral-950/95 border-red-800/70 text-slate-100'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function sanitizeThumbnailSrc(src) {
+      const val = String(src ?? '').trim();
+      if (!val) return '';
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(val)) return val;
+      if (/^https?:\/\//i.test(val)) return val;
+      return '';
+    }
+
+    function compressThumbnailImage(file, maxWidth = 640, maxHeight = 360, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type.startsWith('image/')) {
+          reject(new Error('Please choose a valid image file (PNG, JPG, WebP, or GIF).'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read image file.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file.'));
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth || height > maxHeight) {
+              const ratio = Math.min(maxWidth / width, maxHeight / height);
+              width = Math.round(width * ratio);
+              height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function setThumbnailPreview(mode, src) {
+      const clean = sanitizeThumbnailSrc(src);
+      const isUpload = mode === 'upload';
+      const imgEl = document.getElementById(isUpload ? 'uploadThumbPreviewImg' : 'editThumbPreviewImg');
+      const placeholderEl = document.getElementById(isUpload ? 'uploadThumbPlaceholder' : 'editThumbPlaceholder');
+      const clearBtn = document.getElementById(isUpload ? 'clearUploadThumbBtn' : 'clearEditThumbBtn');
+
+      if (isUpload) {
+        uploadThumbnailData = clean;
+      } else {
+        editThumbnailData = clean;
+      }
+
+      if (clean) {
+        imgEl.src = clean;
+        imgEl.classList.remove('hidden');
+        placeholderEl.classList.add('hidden');
+        clearBtn.classList.remove('hidden');
+      } else {
+        imgEl.src = '';
+        imgEl.classList.add('hidden');
+        placeholderEl.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+      }
+    }
+
+    function generateSalt(bytes = 16) {
+      const arr = new Uint8Array(bytes);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function hashPassword(password, salt) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(`${salt}:${password}`);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer), b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // =========================================================================
+    // AUTHENTICATION & SESSION MANAGEMENT
+    // =========================================================================
+    function restoreSession() {
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.id && parsed.username) return parsed;
+      } catch (e) {
+        console.warn('Could not restore session:', e);
+      }
+      return null;
+    }
+
+    function saveSession(user) {
+      currentUser = user;
+      try {
+        if (user) {
+          localStorage.setItem(SESSION_KEY, JSON.stringify({
+            id: user.id,
+            username: user.username
+          }));
+        } else {
+          localStorage.removeItem(SESSION_KEY);
+        }
+      } catch (e) {
+        console.warn('Session storage unavailable:', e);
+      }
+      updateAuthUI();
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const tabLogin = document.getElementById('tabLogin');
+      const tabSignup = document.getElementById('tabSignup');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const rulesHint = document.getElementById('usernameRulesHint');
+      const emailWrapper = document.getElementById('emailFieldWrapper');
+      const authError = document.getElementById('authError');
+
+      authError.classList.add('hidden');
+      if (mode === 'login') {
+        tabLogin.className = 'py-2 rounded-lg text-sm font-semibold bg-red-600 text-white transition';
+        tabSignup.className = 'py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition';
+        submitBtn.innerHTML = '<span>Log In to Gaming Legion</span>';
+        rulesHint.classList.add('hidden');
+        emailWrapper.classList.add('hidden');
+      } else {
+        tabSignup.className = 'py-2 rounded-lg text-sm font-semibold bg-red-600 text-white transition';
+        tabLogin.className = 'py-2 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition';
+        submitBtn.innerHTML = '<span>Create Global Account</span>';
+        rulesHint.classList.remove('hidden');
+        emailWrapper.classList.remove('hidden');
+      }
+    }
+
+    function showAuthError(msg) {
+      const el = document.getElementById('authError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      if (!supabaseClient) {
+        showAuthError('Supabase client failed to load. Please check your internet connection.');
+        return;
+      }
+
+      const usernameRaw = document.getElementById('authUsername').value.trim();
+      const emailRaw = document.getElementById('authEmail').value.trim().toLowerCase();
+      const password = document.getElementById('authPassword').value;
+      const authError = document.getElementById('authError');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      authError.classList.add('hidden');
+
+      if (!/^[a-zA-Z0-9_]{3,24}$/.test(usernameRaw)) {
+        showAuthError('Username must be 3–24 characters using only letters, numbers, or underscores.');
+        return;
+      }
+      if (authMode === 'signup' && emailRaw && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+        showAuthError('Please enter a valid email address or leave it blank.');
+        return;
+      }
+      if (password.length < 4) {
+        showAuthError('Password must be at least 4 characters.');
+        return;
+      }
+
+      const usernameLower = usernameRaw.toLowerCase();
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-70');
+
+      try {
+        if (authMode === 'signup') {
+          const { data: existing, error: checkErr } = await supabaseClient
+            .from('gl_users')
+            .select('id')
+            .eq('username_lower', usernameLower)
+            .maybeSingle();
+
+          if (checkErr) throw checkErr;
+          if (existing) {
+            showAuthError(`Username "${usernameRaw}" is already taken globally. Please choose another.`);
+            return;
+          }
+
+          const salt = generateSalt();
+          const passwordHash = await hashPassword(password, salt);
+
+          const insertPayload = {
+            username: usernameRaw,
+            username_lower: usernameLower,
+            salt: salt,
+            password_hash: passwordHash
+          };
+          if (emailRaw) insertPayload.email = emailRaw;
+
+          let { data: inserted, error: insertErr } = await supabaseClient
+            .from('gl_users')
+            .insert([insertPayload])
+            .select('id, username')
+            .single();
+
+          if (insertErr && emailRaw && /email/i.test(insertErr.message || '')) {
+            delete insertPayload.email;
+            ({ data: inserted, error: insertErr } = await supabaseClient
+              .from('gl_users')
+              .insert([insertPayload])
+              .select('id, username')
+              .single());
+          }
+
+          if (insertErr) {
+            if (insertErr.code === '23505') {
+              showAuthError(`Username "${usernameRaw}" is already taken globally. Please choose another.`);
+              return;
+            }
+            throw insertErr;
+          }
+
+          saveSession(inserted);
+          showToast(`Welcome to Gaming Legion, @${inserted.username}!`, 'success');
+          await loadGlobalGames();
+          switchView('browse');
+        } else {
+          const { data: userRow, error: fetchErr } = await supabaseClient
+            .from('gl_users')
+            .select('id, username, salt, password_hash')
+            .eq('username_lower', usernameLower)
+            .maybeSingle();
+
+          if (fetchErr) throw fetchErr;
+          if (!userRow) {
+            showAuthError('No account found with that username.');
+            return;
+          }
+
+          const candidateHash = await hashPassword(password, userRow.salt);
+          if (candidateHash !== userRow.password_hash) {
+            showAuthError('Incorrect password. Please try again.');
+            return;
+          }
+
+          saveSession({ id: userRow.id, username: userRow.username });
+          showToast(`Welcome back, @${userRow.username}!`, 'success');
+          await loadGlobalGames();
+          switchView('browse');
+        }
+      } catch (err) {
+        console.error('Auth error:', err);
+        showAuthError(err.message || 'Authentication failed. Make sure the gl_users table exists in Supabase.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('opacity-70');
+      }
+    }
+
+    function updateAuthUI() {
+      const authNavLinks = document.getElementById('authNavLinks');
+      const mobileAuthNav = document.getElementById('mobileAuthNav');
+      const guestBadge = document.getElementById('guestStatusBadge');
+      const userChip = document.getElementById('userChip');
+
+      if (currentUser) {
+        authNavLinks.classList.remove('hidden');
+        authNavLinks.classList.add('md:flex');
+        mobileAuthNav.classList.remove('hidden');
+        guestBadge.classList.add('hidden');
+        userChip.classList.remove('hidden');
+        userChip.classList.add('flex');
+        document.getElementById('userDisplayName').textContent = `@${currentUser.username}`;
+        document.getElementById('userAvatarInitial').textContent = currentUser.username.charAt(0).toUpperCase();
+        const ownerHandle = document.getElementById('uploadOwnerHandle');
+        if (ownerHandle) ownerHandle.textContent = `@${currentUser.username}`;
+      } else {
+        authNavLinks.classList.add('hidden');
+        authNavLinks.classList.remove('md:flex');
+        mobileAuthNav.classList.add('hidden');
+        guestBadge.classList.remove('hidden');
+        userChip.classList.add('hidden');
+        userChip.classList.remove('flex');
+        switchView('gate');
+      }
+    }
+
+    // =========================================================================
+    // NAVIGATION & VIEW ROUTING
+    // =========================================================================
+    function switchView(viewName) {
+      if (!currentUser && viewName !== 'gate') {
+        viewName = 'gate';
+      }
+
+      const views = ['gate', 'browse', 'play', 'upload', 'my-games'];
+      views.forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.toggle('hidden', v !== viewName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isTarget = btn.dataset.nav === viewName;
+        btn.className = isTarget
+          ? 'nav-btn px-4 py-2 rounded-xl text-sm font-semibold transition bg-red-600/20 text-red-200 border border-red-500/45'
+          : 'nav-btn px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition';
+      });
+
+      document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+        const isTarget = btn.dataset.nav === viewName;
+        btn.className = isTarget
+          ? 'nav-btn-mobile flex-1 py-2 rounded-xl text-xs font-semibold bg-red-600/20 text-red-200'
+          : 'nav-btn-mobile flex-1 py-2 rounded-xl text-xs font-semibold text-slate-300';
+      });
+
+      if (viewName !== 'play') {
+        const frame = document.getElementById('gameSandboxFrame');
+        if (frame) frame.srcdoc = '';
+      }
+
+      if (viewName === 'browse') renderGamesGrid();
+      if (viewName === 'my-games') renderMyGames();
+    }
+
+    // =========================================================================
+    // SUPABASE GAMES CRUD & RENDERING (Lightweight Metadata + On-Demand HTML)
+    // =========================================================================
+    async function fetchGameHtmlById(gameId) {
+      if (typeof htmlCache[gameId] === 'string') {
+        return htmlCache[gameId];
+      }
+      const { data, error } = await supabaseClient
+        .from('gl_games')
+        .select('html')
+        .eq('id', gameId)
+        .single();
+
+      if (error) throw error;
+      const htmlStr = data?.html || '';
+      htmlCache[gameId] = htmlStr;
+      return htmlStr;
+    }
+
+    async function loadGlobalGames() {
+      if (!supabaseClient || !currentUser) return;
+      const loadingEl = document.getElementById('loadingLobbyState');
+      const emptyEl = document.getElementById('emptyGamesState');
+      const gridEl = document.getElementById('gamesGrid');
+
+      loadingEl.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+      gridEl.innerHTML = '';
+
+      try {
+        // Select lightweight metadata + thumbnail (excludes heavy html column so lobby loads fast)
+        const { data, error } = await supabaseClient
+          .from('gl_games')
+          .select(GAME_META_COLUMNS)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        games = Array.isArray(data) ? data : [];
+      } catch (err) {
+        console.error('Error loading games:', err);
+        showToast(err.message || 'Could not fetch games from Supabase.', 'error');
+        games = [];
+      } finally {
+        loadingEl.classList.add('hidden');
+        renderGamesGrid();
+        renderMyGames();
+      }
+    }
+
+    function renderGamesGrid() {
+      const grid = document.getElementById('gamesGrid');
+      const emptyState = document.getElementById('emptyGamesState');
+      if (!grid || !emptyState) return;
+
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = games.filter(game => {
+        const matchesCat = activeFilter === 'all' || game.category === activeFilter;
+        const tags = Array.isArray(game.tags) ? game.tags : [];
+        const matchesSearch = !q ||
+          (game.title || '').toLowerCase().includes(q) ||
+          (game.description || '').toLowerCase().includes(q) ||
+          (game.owner_username || '').toLowerCase().includes(q) ||
+          tags.some(t => t.toLowerCase().includes(q));
+        return matchesCat && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.innerHTML = filtered.map(game => {
+        const isOwner = currentUser && game.owner_id === currentUser.id;
+        const accent = game.accent || 'from-red-600 to-rose-900';
+        const thumbSrc = sanitizeThumbnailSrc(game.thumbnail);
+        const tagsList = Array.isArray(game.tags) ? game.tags : [];
+        return `
+          <article class="game-card glass-panel rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-200">
+            <div>
+              <div class="h-40 bg-gradient-to-br ${escapeHtml(accent)} p-4 flex flex-col justify-between relative overflow-hidden">
+                ${thumbSrc ? `
+                  <img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(game.title)}" class="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/45"></div>
+                ` : `
+                  <div class="absolute -right-6 -bottom-6 w-28 h-28 rounded-full bg-white/10"></div>
+                `}
+                <div class="flex items-center justify-between z-10">
+                  <span class="px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-[11px] font-bold uppercase tracking-wider text-white">
+                    ${escapeHtml(game.category)}
+                  </span>
+                  ${isOwner ? `<span class="px-2.5 py-1 rounded-lg bg-amber-400/95 text-slate-950 text-[11px] font-extrabold shadow">YOUR GAME</span>` : ''}
+                </div>
+                <h3 class="font-display font-extrabold text-xl text-white drop-shadow z-10 line-clamp-1">
+                  ${escapeHtml(game.title)}
+                </h3>
+              </div>
+
+              <div class="p-5 space-y-3">
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                  <span>By <strong class="text-red-400">@${escapeHtml(game.owner_username)}</strong></span>
+                  <span>HTML5 File</span>
+                </div>
+                <p class="text-sm text-slate-300 line-clamp-2 min-h-[40px]">
+                  ${escapeHtml(game.description)}
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${tagsList.slice(0, 4).map(t => `<span class="text-[11px] px-2 py-0.5 rounded-md bg-white/5 text-slate-300 border border-white/10">#${escapeHtml(t)}</span>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="px-5 pb-5 pt-2 flex items-center gap-2">
+              <button type="button" onclick="launchGame('${game.id}')"
+                class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-xs font-bold tracking-wide shadow-md shadow-red-600/25 transition flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                PLAY NOW
+              </button>
+              ${isOwner ? `
+                <button type="button" onclick="openEditModal('${game.id}')" title="Edit your game"
+                  class="py-2.5 px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-semibold transition">
+                  Edit
+                </button>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderMyGames() {
+      if (!currentUser) return;
+      const container = document.getElementById('myGamesList');
+      const mine = games.filter(g => g.owner_id === currentUser.id);
+      if (mine.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full glass-panel rounded-3xl p-10 text-center space-y-3">
+            <p class="text-slate-300 font-medium">You haven't uploaded any HTML games yet.</p>
+            <button type="button" data-nav="upload" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">
+              Upload Your First Game
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = mine.map(game => {
+        const thumbSrc = sanitizeThumbnailSrc(game.thumbnail);
+        return `
+          <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex items-start gap-4">
+              <div class="w-24 h-20 rounded-xl bg-gradient-to-br ${escapeHtml(game.accent || 'from-red-600 to-rose-900')} border border-arcade-border overflow-hidden shrink-0 flex items-center justify-center">
+                ${thumbSrc
+                  ? `<img src="${escapeHtml(thumbSrc)}" alt="${escapeHtml(game.title)}" class="w-full h-full object-cover" />`
+                  : `<span class="text-[10px] font-bold uppercase tracking-wider text-white/70">No Thumb</span>`
+                }
+              </div>
+              <div class="space-y-1 flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold uppercase tracking-wider text-red-400">${escapeHtml(game.category)}</span>
+                  <span class="text-xs text-slate-400">Updated ${new Date(game.updated_at || game.created_at).toLocaleDateString()}</span>
+                </div>
+                <h3 class="font-display font-bold text-lg text-white truncate">${escapeHtml(game.title)}</h3>
+                <p class="text-xs text-slate-300 line-clamp-2">${escapeHtml(game.description)}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-2 border-t border-arcade-border">
+              <button type="button" onclick="launchGame('${game.id}')" class="flex-1 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white text-xs font-semibold transition">
+                Play
+              </button>
+              <button type="button" onclick="openEditModal('${game.id}')" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 text-xs font-bold transition">
+                Edit / Thumbnail / HTML
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // GAME PLAYER (SANDBOXED IFRAME)
+    // =========================================================================
+    window.launchGame = async function(gameId) {
+      if (!currentUser) return;
+      const game = games.find(g => g.id === gameId);
+      if (!game) {
+        showToast('Game not found.', 'error');
+        return;
+      }
+
+      currentPlayingGameId = game.id;
+      document.getElementById('playGameTitle').textContent = game.title;
+      document.getElementById('playGameAuthor').textContent = `@${game.owner_username}`;
+      document.getElementById('playGameDesc').textContent = game.description;
+
+      const tagsList = Array.isArray(game.tags) ? game.tags : [];
+      const tagsContainer = document.getElementById('playGameTags');
+      tagsContainer.innerHTML = tagsList.map(t =>
+        `<span class="text-xs px-2.5 py-1 rounded-lg bg-white/5 text-red-300 border border-white/10">#${escapeHtml(t)}</span>`
+      ).join('');
+
+      const editBtn = document.getElementById('playOwnerEditBtn');
+      if (currentUser && game.owner_id === currentUser.id) {
+        editBtn.classList.remove('hidden');
+        editBtn.onclick = () => openEditModal(game.id);
+      } else {
+        editBtn.classList.add('hidden');
+      }
+
+      switchView('play');
+      const frame = document.getElementById('gameSandboxFrame');
+      frame.srcdoc = '<!DOCTYPE html><html><body style="background:#080506;color:#fca5a5;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">Loading game...</body></html>';
+
+      try {
+        const htmlStr = await fetchGameHtmlById(game.id);
+        if (currentPlayingGameId === game.id) {
+          frame.srcdoc = htmlStr;
+        }
+      } catch (err) {
+        console.error('Failed to load game HTML:', err);
+        showToast(err.message || 'Could not load game code.', 'error');
+      }
+    };
+
+    // =========================================================================
+    // UPLOAD & OWNER EDITING
+    // =========================================================================
+    async function handleUploadSubmit(e) {
+      e.preventDefault();
+      if (!currentUser || !supabaseClient) return;
+
+      const title = document.getElementById('uploadTitle').value.trim();
+      const category = document.getElementById('uploadCategory').value;
+      const description = document.getElementById('uploadDesc').value.trim();
+      const tagsRaw = document.getElementById('uploadTags').value;
+      const htmlCode = document.getElementById('uploadHtmlCode').value.trim();
+
+      if (!title || !description) {
+        showToast('Please enter a title and description.', 'error');
+        return;
+      }
+      if (!htmlCode) {
+        showToast('Please upload an .html file or paste valid HTML game code.', 'error');
+        return;
+      }
+      if (new Blob([htmlCode]).size > MAX_HTML_BYTES) {
+        showToast('HTML file exceeds the 100 MB maximum limit.', 'error');
+        return;
+      }
+
+      const tags = tagsRaw.split(',').map(t => t.trim().toLowerCase()).filter(Boolean).slice(0, 8);
+      const accent = ACCENT_GRADIENTS[Math.floor(Math.random() * ACCENT_GRADIENTS.length)];
+      const publishBtn = document.getElementById('publishSubmitBtn');
+      publishBtn.disabled = true;
+      publishBtn.textContent = 'Publishing...';
+
+      try {
+        const insertPayload = {
+          title,
+          description,
+          category,
+          tags,
+          owner_id: currentUser.id,
+          owner_username: currentUser.username,
+          accent,
+          html: htmlCode
+        };
+        if (uploadThumbnailData) {
+          insertPayload.thumbnail = uploadThumbnailData;
+        }
+
+        // Only return lightweight metadata columns so Supabase doesn't send the huge html back
+        let { data, error } = await supabaseClient
+          .from('gl_games')
+          .insert([insertPayload])
+          .select(GAME_META_COLUMNS)
+          .single();
+
+        if (error && uploadThumbnailData && /thumbnail/i.test(error.message || '')) {
+          delete insertPayload.thumbnail;
+          ({ data, error } = await supabaseClient
+            .from('gl_games')
+            .insert([insertPayload])
+            .select(GAME_META_COLUMNS)
+            .single());
+          if (!error) {
+            showToast('Game published! Run the SQL thumbnail column update in Supabase to save thumbnails.', 'info');
+          }
+        }
+
+        if (error) throw error;
+
+        htmlCache[data.id] = htmlCode;
+        games.unshift(data);
+        document.getElementById('uploadForm').reset();
+        setThumbnailPreview('upload', '');
+        document.getElementById('uploadFileLabel').textContent = 'Click to select an .html file or drag & drop here';
+        document.getElementById('uploadCodeSize').textContent = '0 chars';
+        showToast(`"${title}" is now live for all Gaming Legion players!`, 'success');
+        switchView('browse');
+      } catch (err) {
+        console.error('Upload error:', err);
+        showToast(err.message || 'Failed to publish game.', 'error');
+      } finally {
+        publishBtn.disabled = false;
+        publishBtn.textContent = 'Publish Game Globally';
+      }
+    }
+
+    window.openEditModal = async function(gameId) {
+      if (!currentUser) return;
+      const game = games.find(g => g.id === gameId);
+      if (!game || game.owner_id !== currentUser.id) {
+        showToast('Only the game owner can edit this game.', 'error');
+        return;
+      }
+
+      pendingDeleteConfirm = false;
+      editHtmlDirty = false;
+      editOriginalHtml = '';
+      const delBtn = document.getElementById('deleteGameBtn');
+      delBtn.textContent = 'Delete Game';
+
+      document.getElementById('editGameId').value = game.id;
+      document.getElementById('editTitle').value = game.title;
+      document.getElementById('editCategory').value = game.category || 'Arcade';
+      document.getElementById('editDesc').value = game.description;
+      document.getElementById('editTags').value = Array.isArray(game.tags) ? game.tags.join(', ') : '';
+      document.getElementById('editHtmlFile').value = '';
+      document.getElementById('editThumbFile').value = '';
+      document.getElementById('editThumbUrl').value = /^https?:\/\//i.test(game.thumbnail || '') ? game.thumbnail : '';
+      setThumbnailPreview('edit', game.thumbnail || '');
+
+      const codeBox = document.getElementById('editHtmlCode');
+      const statusEl = document.getElementById('editHtmlStatus');
+      codeBox.value = '';
+      statusEl.textContent = 'Fetching HTML source...';
+      document.getElementById('editModal').classList.remove('hidden');
+
+      try {
+        const htmlStr = await fetchGameHtmlById(game.id);
+        if (document.getElementById('editGameId').value === game.id && !editHtmlDirty) {
+          editOriginalHtml = htmlStr;
+          codeBox.value = htmlStr;
+          statusEl.textContent = `${htmlStr.length.toLocaleString()} chars (unchanged)`;
+        }
+      } catch (err) {
+        statusEl.textContent = 'Could not load existing HTML (thumbnail & details can still be saved).';
+      }
+    };
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+      pendingDeleteConfirm = false;
+    }
+
+    async function handleEditSave(e) {
+      e.preventDefault();
+      if (!currentUser || !supabaseClient) return;
+
+      const id = document.getElementById('editGameId').value;
+      const game = games.find(g => g.id === id);
+      if (!game || game.owner_id !== currentUser.id) return;
+
+      const title = document.getElementById('editTitle').value.trim();
+      const category = document.getElementById('editCategory').value;
+      const description = document.getElementById('editDesc').value.trim();
+      const tags = document.getElementById('editTags').value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean).slice(0, 8);
+      const html = document.getElementById('editHtmlCode').value.trim();
+      const shouldUpdateHtml = editHtmlDirty && html && html !== editOriginalHtml;
+
+      if (!title || !description) {
+        showToast('Title and description are required.', 'error');
+        return;
+      }
+      if (shouldUpdateHtml && new Blob([html]).size > MAX_HTML_BYTES) {
+        showToast('HTML file exceeds the 100 MB maximum limit.', 'error');
+        return;
+      }
+
+      const saveBtn = document.getElementById('saveEditBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      try {
+        const updatedAt = new Date().toISOString();
+        const updatePayload = {
+          title,
+          category,
+          description,
+          tags,
+          thumbnail: editThumbnailData || null,
+          updated_at: updatedAt
+        };
+        // Only send the heavy HTML column if the user actually modified the HTML code!
+        if (shouldUpdateHtml) {
+          updatePayload.html = html;
+        }
+
+        let { data, error } = await supabaseClient
+          .from('gl_games')
+          .update(updatePayload)
+          .eq('id', id)
+          .eq('owner_id', currentUser.id)
+          .select(GAME_META_COLUMNS)
+          .single();
+
+        if (error && /thumbnail/i.test(error.message || '')) {
+          delete updatePayload.thumbnail;
+          ({ data, error } = await supabaseClient
+            .from('gl_games')
+            .update(updatePayload)
+            .eq('id', id)
+            .eq('owner_id', currentUser.id)
+            .select(GAME_META_COLUMNS)
+            .single());
+          if (!error) {
+            showToast('Game updated! Add the thumbnail column in Supabase SQL Editor to persist thumbnails.', 'info');
+          }
+        }
+
+        if (error) throw error;
+
+        if (shouldUpdateHtml) {
+          htmlCache[id] = html;
+        }
+        const idx = games.findIndex(g => g.id === id);
+        if (idx !== -1) games[idx] = data;
+
+        closeEditModal();
+        showToast('Game updated across all devices!', 'success');
+        renderGamesGrid();
+        renderMyGames();
+
+        if (currentPlayingGameId === id && !document.getElementById('view-play').classList.contains('hidden')) {
+          launchGame(id);
+        }
+      } catch (err) {
+        console.error('Update error:', err);
+        showToast(err.message || 'Failed to update game.', 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Changes';
+      }
+    }
+
+    async function handleDeleteGame() {
+      if (!currentUser || !supabaseClient) return;
+      const id = document.getElementById('editGameId').value;
+      const game = games.find(g => g.id === id);
+      if (!game || game.owner_id !== currentUser.id) return;
+
+      const delBtn = document.getElementById('deleteGameBtn');
+      if (!pendingDeleteConfirm) {
+        pendingDeleteConfirm = true;
+        delBtn.textContent = 'Click again to confirm delete';
+        return;
+      }
+
+      delBtn.disabled = true;
+      try {
+        const { error } = await supabaseClient
+          .from('gl_games')
+          .delete()
+          .eq('id', id)
+          .eq('owner_id', currentUser.id);
+
+        if (error) throw error;
+
+        delete htmlCache[id];
+        games = games.filter(g => g.id !== id);
+        closeEditModal();
+        showToast('Game permanently deleted.', 'info');
+        if (currentPlayingGameId === id) {
+          switchView('browse');
+        } else {
+          renderGamesGrid();
+          renderMyGames();
+        }
+      } catch (err) {
+        console.error('Delete error:', err);
+        showToast(err.message || 'Failed to delete game.', 'error');
+      } finally {
+        delBtn.disabled = false;
+        delBtn.textContent = 'Delete Game';
+        pendingDeleteConfirm = false;
+      }
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function readHtmlFileInput(file, targetTextarea, labelEl, sizeEl, onLoaded) {
+      if (!file) return;
+      if (file.size > MAX_HTML_BYTES) {
+        showToast('File exceeds 100 MB limit.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        targetTextarea.value = reader.result;
+        if (labelEl) labelEl.textContent = `Loaded: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        if (sizeEl) sizeEl.textContent = `${reader.result.length.toLocaleString()} chars`;
+        if (typeof onLoaded === 'function') onLoaded(reader.result);
+      };
+      reader.readAsText(file);
+    }
+
+    document.addEventListener('DOMContentLoaded', async () => {
+      document.getElementById('tabLogin').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('tabSignup').addEventListener('click', () => setAuthMode('signup'));
+      document.getElementById('authForm').addEventListener('submit', handleAuthSubmit);
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        saveSession(null);
+        games = [];
+        htmlCache = {};
+        showToast('Logged out of Gaming Legion.', 'info');
+      });
+
+      document.addEventListener('click', (e) => {
+        const navBtn = e.target.closest('[data-nav]');
+        if (navBtn) {
+          switchView(navBtn.dataset.nav);
+        }
+      });
+
+      document.getElementById('refreshLobbyBtn').addEventListener('click', loadGlobalGames);
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderGamesGrid();
+      });
+
+      document.querySelectorAll('.filter-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          activeFilter = chip.dataset.filter;
+          document.querySelectorAll('.filter-chip').forEach(c => {
+            c.className = c.dataset.filter === activeFilter
+              ? 'filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white'
+              : 'filter-chip px-3.5 py-2 rounded-xl text-xs font-semibold bg-arcade-surface text-slate-300 border border-arcade-border hover:border-red-500/50';
+          });
+          renderGamesGrid();
+        });
+      });
+
+      document.getElementById('backToLobbyBtn').addEventListener('click', () => switchView('browse'));
+      document.getElementById('reloadFrameBtn').addEventListener('click', () => {
+        if (currentPlayingGameId) launchGame(currentPlayingGameId);
+      });
+      document.getElementById('fullscreenFrameBtn').addEventListener('click', () => {
+        const container = document.getElementById('playerContainer');
+        if (container.requestFullscreen) {
+          container.requestFullscreen().catch(() => showToast('Fullscreen blocked by browser sandbox.', 'info'));
+        }
+      });
+
+      // Upload Thumbnail Listeners
+      document.getElementById('uploadThumbFile').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressThumbnailImage(file);
+          document.getElementById('uploadThumbUrl').value = '';
+          setThumbnailPreview('upload', dataUrl);
+          showToast('Thumbnail image ready!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Could not process thumbnail.', 'error');
+        }
+      });
+
+      document.getElementById('uploadThumbUrl').addEventListener('input', (e) => {
+        document.getElementById('uploadThumbFile').value = '';
+        setThumbnailPreview('upload', e.target.value);
+      });
+
+      document.getElementById('clearUploadThumbBtn').addEventListener('click', () => {
+        document.getElementById('uploadThumbFile').value = '';
+        document.getElementById('uploadThumbUrl').value = '';
+        setThumbnailPreview('upload', '');
+      });
+
+      // Edit Thumbnail Listeners
+      document.getElementById('editThumbFile').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await compressThumbnailImage(file);
+          document.getElementById('editThumbUrl').value = '';
+          setThumbnailPreview('edit', dataUrl);
+          showToast('New thumbnail ready!', 'success');
+        } catch (err) {
+          showToast(err.message || 'Could not process thumbnail.', 'error');
+        }
+      });
+
+      document.getElementById('editThumbUrl').addEventListener('input', (e) => {
+        document.getElementById('editThumbFile').value = '';
+        setThumbnailPreview('edit', e.target.value);
+      });
+
+      document.getElementById('clearEditThumbBtn').addEventListener('click', () => {
+        document.getElementById('editThumbFile').value = '';
+        document.getElementById('editThumbUrl').value = '';
+        setThumbnailPreview('edit', '');
+      });
+
+      const uploadFileInput = document.getElementById('uploadHtmlFile');
+      const uploadTextarea = document.getElementById('uploadHtmlCode');
+      const uploadFileLabel = document.getElementById('uploadFileLabel');
+      const uploadCodeSize = document.getElementById('uploadCodeSize');
+      const uploadDropzone = document.getElementById('uploadDropzone');
+
+      uploadFileInput.addEventListener('change', (e) => {
+        readHtmlFileInput(e.target.files[0], uploadTextarea, uploadFileLabel, uploadCodeSize);
+      });
+
+      uploadTextarea.addEventListener('input', () => {
+        uploadCodeSize.textContent = `${uploadTextarea.value.length.toLocaleString()} chars`;
+      });
+
+      ['dragenter', 'dragover'].forEach(evt => {
+        uploadDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          uploadDropzone.classList.add('border-red-500', 'bg-red-500/10');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        uploadDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          uploadDropzone.classList.remove('border-red-500', 'bg-red-500/10');
+        });
+      });
+      uploadDropzone.addEventListener('drop', (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) readHtmlFileInput(file, uploadTextarea, uploadFileLabel, uploadCodeSize);
+      });
+
+      document.getElementById('uploadForm').addEventListener('submit', handleUploadSubmit);
+
+      document.getElementById('closeEditModalBtn').addEventListener('click', closeEditModal);
+      document.getElementById('cancelEditBtn').addEventListener('click', closeEditModal);
+      document.getElementById('editGameForm').addEventListener('submit', handleEditSave);
+      document.getElementById('deleteGameBtn').addEventListener('click', handleDeleteGame);
+
+      const editHtmlCodeEl = document.getElementById('editHtmlCode');
+      const editHtmlStatusEl = document.getElementById('editHtmlStatus');
+      editHtmlCodeEl.addEventListener('input', () => {
+        editHtmlDirty = true;
+        editHtmlStatusEl.textContent = `${editHtmlCodeEl.value.length.toLocaleString()} chars (modified)`;
+      });
+      document.getElementById('editHtmlFile').addEventListener('change', (e) => {
+        readHtmlFileInput(e.target.files[0], editHtmlCodeEl, null, editHtmlStatusEl, () => {
+          editHtmlDirty = true;
+        });
+      });
+
+      const savedUser = restoreSession();
+      if (savedUser) {
+        currentUser = savedUser;
+        updateAuthUI();
+        switchView('browse');
+        await loadGlobalGames();
+      } else {
+        updateAuthUI();
+      }
+    });
+
+    // =========================================================================
+    // PLAYFORGE AI GAME GENERATOR (GEMINI API)
+    // =========================================================================
+    const DEFAULT_PLAYFORGE_API_KEY = 'AQ.Ab8RN6JdtEbTiOUStlZfBHrSKGJq5hKGa6LWqTGmh4Tsn8m6pQ';
+
+    function setStudioMode(mode) {
+      const tabPf = document.getElementById('studioTabPlayforge');
+      const tabManual = document.getElementById('studioTabManual');
+      const pfPanel = document.getElementById('playforgeStudioPanel');
+      if (!tabPf || !tabManual || !pfPanel) return;
+
+      if (mode === 'playforge') {
+        tabPf.className = 'py-3 px-4 rounded-xl text-sm font-bold bg-gradient-to-r from-red-600 to-rose-700 text-white shadow-lg shadow-red-600/25 transition flex items-center justify-center gap-2';
+        tabManual.className = 'py-3 px-4 rounded-xl text-sm font-bold text-slate-300 hover:text-white hover:bg-white/5 transition flex items-center justify-center gap-2';
+        pfPanel.classList.remove('hidden');
+      } else {
+        tabManual.className = 'py-3 px-4 rounded-xl text-sm font-bold bg-gradient-to-r from-red-600 to-rose-700 text-white shadow-lg shadow-red-600/25 transition flex items-center justify-center gap-2';
+        tabPf.className = 'py-3 px-4 rounded-xl text-sm font-bold text-slate-300 hover:text-white hover:bg-white/5 transition flex items-center justify-center gap-2';
+        pfPanel.classList.add('hidden');
+      }
+    }
+
+    function extractHtmlFromAiResponse(rawText) {
+      let text = String(rawText || '').trim();
+      const fencedMatch = text.match(/```(?:html)?\s*([\s\S]*?)```/i);
+      if (fencedMatch && fencedMatch[1]) {
+        text = fencedMatch[1].trim();
+      }
+      const docIdx = text.search(/<!doctype\s+html|<html/i);
+      if (docIdx > 0) {
+        text = text.slice(docIdx).trim();
+      }
+      return text;
+    }
+
+    const LOCKED_PROMPT_PREFIX = 'Make me an HTML5 game';
+
+    function buildLockedPlayforgePrompt(rawPrompt) {
+      const cleaned = String(rawPrompt || '').trim();
+      const withoutPrefix = cleaned.replace(/^make me an html5 game\s*/i, '').trim();
+      return withoutPrefix ? `${LOCKED_PROMPT_PREFIX} ${withoutPrefix}` : LOCKED_PROMPT_PREFIX;
+    }
+
+    async function callPlayforgeGemini(promptText, existingCode = '') {
+      const apiKey = DEFAULT_PLAYFORGE_API_KEY;
+      const lockedPrompt = buildLockedPlayforgePrompt(promptText);
+
+      const systemInstruction = [
+        'You are Playforge, an expert HTML5 game developer for the Gaming Legion arcade.',
+        'Create a complete, self-contained, single-file HTML5 game using HTML, CSS, and vanilla JavaScript (Canvas 2D or DOM).',
+        'Requirements:',
+        '1. Return ONLY raw valid HTML starting with <!DOCTYPE html> and ending with </html>. Do NOT include markdown fences or explanations.',
+        '2. The game must fit cleanly inside an iframe (width: 100vw; height: 100vh; margin: 0; overflow: hidden; background: #080506).',
+        '3. Include a crisp start screen overlay with title & controls, responsive keyboard/mouse controls, score/lives HUD, sound effects via Web Audio API (no external audio URLs), and a Game Over screen with a working Restart button.',
+        '4. Make the visuals polished, vibrant, smooth 60fps with requestAnimationFrame, and immediately fun to play.'
+      ].join('\n');
+
+      const userPrompt = existingCode
+        ? `${lockedPrompt}. Update/improve the existing HTML5 game based on this request.\n\nExisting HTML code:\n${existingCode.slice(0, 25000)}`
+        : lockedPrompt;
+
+      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      let lastError = null;
+
+      for (const model of models) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.75,
+              maxOutputTokens: 8192
+            }
+          })
+        });
+
+        const payload = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          lastError = new Error(payload?.error?.message || `Gemini API error (${res.status})`);
+          continue;
+        }
+
+        const candidateText = payload?.candidates?.[0]?.content?.parts
+          ?.map(p => p.text || '')
+          .join('\n') || '';
+        const cleanedHtml = extractHtmlFromAiResponse(candidateText);
+        if (cleanedHtml && /<html|<body|<canvas|<script/i.test(cleanedHtml)) {
+          return cleanedHtml;
+        }
+        lastError = new Error('Playforge returned an empty or invalid game response. Please try again.');
+      }
+
+      throw lastError || new Error('Could not reach Gemini API.');
+    }
+
+    async function handlePlayforgeGenerate(isRefine = false) {
+      const promptEl = document.getElementById('playforgePrompt');
+      const statusEl = document.getElementById('playforgeStatusText');
+      const genBtn = document.getElementById('playforgeGenerateBtn');
+      const btnText = document.getElementById('playforgeBtnText');
+      const codeTextarea = document.getElementById('uploadHtmlCode');
+      const codeSizeEl = document.getElementById('uploadCodeSize');
+      const fileLabelEl = document.getElementById('uploadFileLabel');
+      const previewBox = document.getElementById('playforgePreviewBox');
+      const previewFrame = document.getElementById('playforgePreviewFrame');
+
+      const prompt = buildLockedPlayforgePrompt(promptEl?.value || '');
+
+      genBtn.disabled = true;
+      genBtn.classList.add('opacity-70');
+      btnText.textContent = 'Playforge is coding your game...';
+      statusEl.textContent = 'Forging HTML5 game engine, graphics, controls, and game loop...';
+
+      try {
+        const existingCode = isRefine ? (codeTextarea?.value || '').trim() : '';
+        const generatedHtml = await callPlayforgeGemini(prompt, existingCode);
+
+        codeTextarea.value = generatedHtml;
+        if (codeSizeEl) codeSizeEl.textContent = `${generatedHtml.length.toLocaleString()} chars`;
+        if (fileLabelEl) fileLabelEl.textContent = `Forged by Playforge AI (${(generatedHtml.length / 1024).toFixed(1)} KB)`;
+
+        // Auto-populate title, description, and tags if empty
+        const titleInput = document.getElementById('uploadTitle');
+        const descInput = document.getElementById('uploadDesc');
+        const tagsInput = document.getElementById('uploadTags');
+
+        if (titleInput && !titleInput.value.trim()) {
+          const titleMatch = generatedHtml.match(/<title>([^<]{1,55})<\/title>/i);
+          if (titleMatch && titleMatch[1] && !/document|untitled|html5/i.test(titleMatch[1])) {
+            titleInput.value = titleMatch[1].trim().slice(0, 60);
+          } else {
+            const words = prompt.replace(/[^a-zA-Z0-9 ]/g, '').trim().split(/\s+/).slice(0, 4);
+            titleInput.value = words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ').slice(0, 60) || 'Playforge Arcade Game';
+          }
+        }
+        if (descInput && !descInput.value.trim()) {
+          descInput.value = `Created with Playforge AI: ${prompt}`.slice(0, 260);
+        }
+        if (tagsInput && !tagsInput.value.trim()) {
+          tagsInput.value = 'playforge, ai-generated, html5';
+        }
+
+        previewBox.classList.remove('hidden');
+        previewFrame.srcdoc = generatedHtml;
+        statusEl.textContent = 'Game forged! Test it in the preview below or publish it to Gaming Legion.';
+        showToast('Playforge finished building your game!', 'success');
+      } catch (err) {
+        console.error('Playforge error:', err);
+        statusEl.textContent = err.message || 'Playforge failed to generate the game.';
+        showToast(err.message || 'Playforge generation failed.', 'error');
+      } finally {
+        genBtn.disabled = false;
+        genBtn.classList.remove('opacity-70');
+        btnText.textContent = 'Generate Game with Playforge';
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const tabPf = document.getElementById('studioTabPlayforge');
+      const tabManual = document.getElementById('studioTabManual');
+      if (tabPf) tabPf.addEventListener('click', () => setStudioMode('playforge'));
+      if (tabManual) tabManual.addEventListener('click', () => setStudioMode('manual'));
+
+      document.querySelectorAll('.pf-idea-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+          const promptEl = document.getElementById('playforgePrompt');
+          if (promptEl) {
+            promptEl.value = chip.dataset.pfIdea || '';
+            promptEl.focus();
+          }
+        });
+      });
+
+      const genBtn = document.getElementById('playforgeGenerateBtn');
+      if (genBtn) genBtn.addEventListener('click', () => handlePlayforgeGenerate(false));
+
+      const refineBtn = document.getElementById('playforgeRefineBtn');
+      if (refineBtn) refineBtn.addEventListener('click', () => handlePlayforgeGenerate(true));
+
+      const restartPreviewBtn = document.getElementById('playforgeRestartPreviewBtn');
+      if (restartPreviewBtn) {
+        restartPreviewBtn.addEventListener('click', () => {
+          const previewFrame = document.getElementById('playforgePreviewFrame');
+          const codeTextarea = document.getElementById('uploadHtmlCode');
+          if (previewFrame && codeTextarea) {
+            previewFrame.srcdoc = codeTextarea.value;
+          }
+        });
+      }
+    });
+  </script>
+
+</body>
+</html>
